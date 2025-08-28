@@ -1,1 +1,51 @@
-spring.application.name=Paperize NX
+server:
+  port: ${PORT}
+
+spring:
+  application-name: Paperize NX
+  base-url: ${BASE_URL}
+
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+
+    # Connection pool settings
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 20000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  # Flyway configuration
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    baseline-version: 0
+    validate-on-migrate: true
+    clean-disabled: true # IMPORTANT: Never set to false in production
+
+  # Logging
+  logging:
+    level:
+      org:
+        flywaydb: INFO
+        springframework:
+          web: DEBUG
+          security: DEBUG
+          jdbc:
+            core:
+              JdbcTemplate: DEBUG
+              StatementCreatorUtils: TRACE
+
+      java:
+        sql:
+          Connection: DEBUG
+          Statement: DEBUG
+          PreparedStatement: DEBUG
+          ResultSet: DEBUG
+
+      root: INFO
