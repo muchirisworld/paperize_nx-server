@@ -12,10 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @Slf4j
 @RestController
@@ -77,6 +74,14 @@ public class AuthController {
     // TODO: POST /auth/refresh → Refresh JWT using refresh token.
 
     // TODO: POST /auth/sign-out → Revoke tokens (blacklist optional).
+    @GetMapping("/sign-out/")
+    public ResponseEntity<?> signOut(
+            HttpServletRequest request,
+            HttpServletResponse response
+    ) {
+        authService.signOut(request, response);
+        return ResponseEntity.ok().build();
+    }
 
     // TODO: POST /auth/verify → Submit verification code.
 

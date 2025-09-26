@@ -8,12 +8,15 @@ import com.muchirisworld.paperize.auth.JwtUtil;
 import com.muchirisworld.paperize.auth.service.AuthService;
 import com.muchirisworld.paperize.model.User;
 import com.muchirisworld.paperize.users.service.UserService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -25,6 +28,8 @@ public class AuthServiceImpl implements AuthService {
     private final CustomUserDetailsService userDetailsService;
     private final UserService userService;
     private final JwtUtil jwtUtil;
+
+    SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
 
     @Override
     public AuthResponse signUp(CreateUser user) {
@@ -74,6 +79,23 @@ public class AuthServiceImpl implements AuthService {
                                 .build()
                 )
                 .token(token)
+                .build();
+    }
+
+    @Override
+    public void signOut(HttpServletRequest request, HttpServletResponse response) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        this.logoutHandler.logout(request, response, authentication);
+    }
+
+    @Override
+    public UserResponse getCurrentUser() {
+        User user = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        return UserResponse.builder()
+                .userId(user.getId())
+                .firstName(user.getFirstName())
+                .surname(user.getSurname())
+                .email(user.getEmail())
                 .build();
     }
 }

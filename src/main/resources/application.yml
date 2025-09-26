@@ -10,6 +10,9 @@ spring:
   application-name: Paperize NX
   base-url: ${BASE_URL}
 
+  allowed-origins:
+    - "http://localhost:3000"
+
   datasource:
     url: ${DATABASE_URL}
     username: ${DATABASE_USERNAME}
