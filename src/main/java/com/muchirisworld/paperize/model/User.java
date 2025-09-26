@@ -38,7 +38,7 @@ public class User implements UserDetails {
             boolean mustChangePw,
             Timestamp createdAt,
             Timestamp updatedAt,
-            Set<String> roles
+            Collection<? extends GrantedAuthority> authorities
     ) {
         this.id = id;
         this.firstName = firstName;
@@ -49,9 +49,7 @@ public class User implements UserDetails {
         this.mustChangePw = mustChangePw;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
-        this.authorities = roles.stream()
-                .map(role -> new SimpleGrantedAuthority("ROLE_" + role.toUpperCase()))
-                .collect(Collectors.toSet());
+        this.authorities = authorities;
     }
 
 

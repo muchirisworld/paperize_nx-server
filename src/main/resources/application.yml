@@ -1,6 +1,11 @@
 server:
   port: ${PORT}
 
+app:
+  jwt:
+    expiration: ${JWT_EXPIRATION}
+    secret: ${JWT_SECRET}
+
 spring:
   application-name: Paperize NX
   base-url: ${BASE_URL}

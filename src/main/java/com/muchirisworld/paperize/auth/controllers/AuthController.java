@@ -1,6 +1,7 @@
 package com.muchirisworld.paperize.auth.controllers;
 
 
+import com.muchirisworld.paperize.DTO.AuthResponse;
 import com.muchirisworld.paperize.DTO.CreateUser;
 import com.muchirisworld.paperize.DTO.SignInRequest;
 import com.muchirisworld.paperize.DTO.UserResponse;
@@ -8,19 +9,24 @@ import com.muchirisworld.paperize.auth.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.*;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
 public class AuthController {
 
     private final AuthService authService;
+
+    @Value("${app.jwt.expiration}")
+    private int jwtExpiration;
 
     // POST /auth/sign-up → Register a new user (email/password or OAuth).
     @PostMapping("/sign-up/")
@@ -29,8 +35,20 @@ public class AuthController {
             HttpServletResponse response,
             @RequestBody CreateUser user
     ) {
-        UserResponse.AuthResponse authResponse = authService.signUp(request, response, user);
-        return new ResponseEntity<>(authResponse.user(), HttpStatus.CREATED);
+        AuthResponse authResponse = authService.signUp(user);
+
+        ResponseCookie authToken = ResponseCookie.from("auth_token", authResponse.token())
+                .httpOnly(true)
+                .secure(true)
+                .path("/")
+                .maxAge(jwtExpiration)
+                .sameSite("Lax")
+                .build();
+
+        HttpHeaders httpHeaders = new HttpHeaders();
+        httpHeaders.add(HttpHeaders.SET_COOKIE, authToken.toString());
+
+        return new ResponseEntity<>(authResponse.user(), httpHeaders, HttpStatus.CREATED);
     }
 
     // POST /auth/sign-in → Login with email/password.
@@ -40,8 +58,20 @@ public class AuthController {
             HttpServletResponse response,
             @RequestBody SignInRequest user
     ) {
-        UserResponse.AuthResponse authResponse = authService.signIn(request, response, user);
-        return new ResponseEntity<>(authResponse.user(), HttpStatus.CREATED);
+        AuthResponse authResponse = authService.signIn(user);
+
+        ResponseCookie authToken = ResponseCookie.from("auth_token", authResponse.token())
+                .httpOnly(true)
+                .secure(true)
+                .path("/")
+                .maxAge(jwtExpiration)
+                .sameSite("Lax")
+                .build();
+
+        HttpHeaders httpHeaders = new HttpHeaders();
+        httpHeaders.add(HttpHeaders.SET_COOKIE, authToken.toString());
+
+        return new ResponseEntity<>(authResponse.user(), httpHeaders, HttpStatus.OK);
     }
 
     // TODO: POST /auth/refresh → Refresh JWT using refresh token.

@@ -11,5 +11,6 @@ public interface UserService {
 
     User createUser(CreateUser user);
     Optional<User> findById(UUID id);
+    Optional<User> findByEmail(String email);
     Optional<User> updateUser(UUID id, UpdateUser dto);
 }

@@ -38,6 +38,14 @@ public class UserController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    // GET /users/{email} → Get a single user by Email.
+    @GetMapping("/by-mail/{email}")
+    public ResponseEntity<User> getUserByEmail(@PathVariable String email) {
+        Optional<User> user = userService.findByEmail(email);
+        return user.map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
     // PATCH /users/{id} → Update user (admin functionality, or self with constraints).
     @PatchMapping("/{id}")
     public ResponseEntity<User> updateUser(

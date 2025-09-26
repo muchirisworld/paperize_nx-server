@@ -12,11 +12,10 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Repository;
 
+import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Repository
 public class UserRepository {
@@ -33,7 +32,7 @@ public class UserRepository {
         String sql = """
                 INSERT INTO users (first_name, surname, email, password_hash)
                 VALUES (:firstName, :surname, :email, :password)
-                RETURNING *
+                RETURNING id
                 """;
 
         MapSqlParameterSource params = new MapSqlParameterSource()
@@ -42,14 +41,13 @@ public class UserRepository {
                 .addValue("email", user.getEmail())
                 .addValue("password", user.getPassword());
 
-        return namedTemplate.queryForObject(sql, params, new UserRowMapper());
+        UUID newUserId = namedTemplate.queryForObject(sql, params, UUID.class);
+        return findById(newUserId)
+                .orElseThrow(() -> new RuntimeException("Failed to find newly created user"));
     }
 
     public Optional<User> findById(UUID id) {
-        String sql = """
-            SELECT * FROM users 
-            WHERE id = ?
-            """;
+        String sql = "SELECT * FROM users_with_roles WHERE id = ?";
 
         try {
             User user = jdbcTemplate.queryForObject(sql, new UserRowMapper(), id);
@@ -79,90 +77,40 @@ public class UserRepository {
         }
 
         sql.append(String.join(", ", updates));
-        sql.append(" WHERE id = :id RETURNING *");
+        sql.append(" WHERE id = :id RETURNING id");
 
         try {
-            User user = namedTemplate.queryForObject(sql.toString(), params, new UserRowMapper());
-            return Optional.ofNullable(user);
+            UUID userId = namedTemplate.queryForObject(sql.toString(), params, UUID.class);
+            return findById(userId);
         } catch (EmptyResultDataAccessException e) {
             return Optional.empty();
         }
     }
 
-    public User findUserAndRolesByEmail(String email) {
-        // Run query
-        List<User> results = jdbcTemplate.query(
-                """
-                        SELECT 
-                            u.id,
-                            u.first_name,
-                            u.surname,
-                            u.email,
-                            u.password_hash,
-                            u.is_active,
-                            u.must_change_pw,
-                            u.created_at,
-                            u.updated_at,
-                            r.name AS role_name
-                        FROM users u
-                        LEFT JOIN user_roles ur ON ur.user_id = u.id
-                        LEFT JOIN roles r ON ur.role_id = r.id
-                        WHERE u.email = ?
-                        """,
-                (rs, rowNum) -> {
-                    // Row mapper: each row might have one role
-                    UUID id = UUID.fromString(rs.getString("id"));
-                    String firstName = rs.getString("first_name");
-                    String surname = rs.getString("surname");
-                    String emailAddr = rs.getString("email");
-                    String passwordHash = rs.getString("password_hash");
-                    boolean isActive = rs.getBoolean("is_active");
-                    boolean mustChangePw = rs.getBoolean("must_change_pw");
-                    Timestamp createdAt = rs.getTimestamp("created_at");
-                    Timestamp updatedAt = rs.getTimestamp("updated_at");
-                    String roleName = rs.getString("role_name");
+    public Optional<User> findUserByEmail(String email) {
+        String sql = "SELECT * FROM users_with_roles WHERE email = ?";
 
-                    // Build a partial user — we'll merge roles later
-                    return User.builder()
-                            .id(id)
-                            .firstName(firstName)
-                            .surname(surname)
-                            .email(emailAddr)
-                            .passwordHash(passwordHash)
-                            .isActive(isActive)
-                            .mustChangePw(mustChangePw)
-                            .createdAt(createdAt)
-                            .updatedAt(updatedAt)
-                            .authorities(roleName == null ? Set.of() : Set.of(new SimpleGrantedAuthority("ROLE_" + roleName.toUpperCase())))
-                            .build();
-                },
-                email
-        );
-
-        // Merge roles from rows into a single user object
-        User base = results.getFirst();
-        Set<String> roles = results.stream()
-                .flatMap(u -> u.getAuthorities().stream().map(GrantedAuthority::getAuthority))
-                .map(auth -> auth.replace("ROLE_", ""))
-                .collect(Collectors.toSet());
-
-        return new User(
-                base.getId(),
-                base.getFirstName(),
-                base.getSurname(),
-                base.getEmail(),
-                base.getPassword(),
-                base.isActive(),
-                base.isMustChangePw(),
-                base.getCreatedAt(),
-                base.getUpdatedAt(),
-                roles
-        );
+        try {
+            return Optional.ofNullable(
+                    jdbcTemplate.queryForObject(sql, new UserRowMapper(), email)
+            );
+        } catch (EmptyResultDataAccessException e) {
+            return Optional.empty();
+        }
     }
 
     private static class UserRowMapper implements RowMapper<User> {
         @Override
         public User mapRow(ResultSet rs, int rowNum) throws SQLException {
+            Array rolesArray = rs.getArray("roles");
+            Set<GrantedAuthority> authorities = new HashSet<>();
+            if (rolesArray != null) {
+                String[] roles = (String[]) rolesArray.getArray();
+                for (String role : roles) {
+                    authorities.add(new SimpleGrantedAuthority("ROLE_" + role.toUpperCase()));
+                }
+            }
+
             return User.builder()
                     .id(UUID.fromString(rs.getString("id")))
                     .firstName(rs.getString("first_name"))
@@ -173,6 +121,7 @@ public class UserRepository {
                     .mustChangePw(rs.getBoolean("must_change_pw"))
                     .createdAt(rs.getTimestamp("created_at"))
                     .updatedAt(rs.getTimestamp("updated_at"))
+                    .authorities(authorities)
                     .build();
         }
     }

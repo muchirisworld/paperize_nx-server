@@ -14,6 +14,4 @@ public class UserResponse {
     private String firstName;
     private String surname;
 
-    public record AuthResponse(UserResponse user, String token) {}
-
 }
